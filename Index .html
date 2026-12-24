@@ -1,0 +1,73 @@
+  ctx.beginPath();
+  ctx.roundRect(
+    -width * 0.48,
+    -height * 0.40,
+    width * 0.96,
+    height * 0.80,
+    width * 0.22
+  );
+  ctx.fill();
+
+  // Watch screen
+  ctx.fillStyle = "#171717";
+  ctx.beginPath();
+  ctx.roundRect(
+    -width * 0.36,
+    -height * 0.29,
+    width * 0.72,
+    height * 0.58,
+    width * 0.16
+  );
+  ctx.fill();
+
+  // Screen details
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `bold ${Math.max(10, width * 0.15)}px Arial`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("10:10", 0, 0);
+
+  ctx.restore();
+}
+
+function detectHand() {
+  if (!running) return;
+
+  if (video.readyState >= 2) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const results = handTracker.detectForVideo(
+      video,
+      performance.now()
+    );
+
+    if (results.landmarks.length > 0) {
+      drawWatch(results.landmarks[0]);
+      statusText.textContent = "Hand detected!";
+    } else {
+      statusText.textContent = "Show your hand to the camera.";
+    }
+  }
+
+  requestAnimationFrame(detectHand);
+}
+
+function stopCamera() {
+  running = false;
+
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
+
+  video.srcObject = null;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  statusText.textContent = "Camera stopped.";
+}
+
+document.getElementById("start").addEventListener("click", startCamera);
+document.getElementById("stop").addEventListener("click", stopCamera);
+</script>
+
+</body>
+</html>
