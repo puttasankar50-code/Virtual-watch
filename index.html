@@ -5,66 +5,101 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Virtual Watch Try On</title>
+
 <style>
+* { box-sizing: border-box; }
+
 body {
   margin: 0;
   background: #101820;
   color: white;
-  font-family: Arial;
+  font-family: Arial, sans-serif;
   text-align: center;
 }
-h2 { padding: 12px; }
+
+h1 { padding: 15px 5px; }
+
 .camera {
   position: relative;
   width: 100%;
   max-width: 600px;
   margin: auto;
+  overflow: hidden;
 }
+
 video {
   width: 100%;
   display: block;
   transform: scaleX(-1);
 }
+
 canvas {
   position: absolute;
-  top: 0;
-  left: 0;
+  inset: 0;
   width: 100%;
   height: 100%;
   transform: scaleX(-1);
   pointer-events: none;
 }
-button, select {
-  padding: 13px;
-  margin: 8px;
+
+.controls {
+  padding: 15px 8px 25px;
+}
+
+select, button {
+  padding: 14px;
+  margin: 7px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   font-size: 16px;
 }
-button { background: #00c896; }
+
+button {
+  background: #00c896;
+  color: #001b16;
+  font-weight: bold;
+}
+
+#status {
+  font-size: 18px;
+  margin: 15px;
+}
 </style>
 </head>
+
 <body>
 
-<h2>⌚ Virtual Watch Try On</h2>
+<h1>⌚ Virtual Watch Try On</h1>
 
 <div class="camera">
   <video id="video" autoplay muted playsinline></video>
   <canvas id="canvas"></canvas>
 </div>
 
+<div class="controls">
+
 <p id="status">Press Start Camera</p>
 
 <select id="color">
-  <option value="#d4af37">Gold</option>
-  <option value="#c0c0c0">Silver</option>
-  <option value="#222222">Black</option>
+  <option value="silver">Silver Watch</option>
+  <option value="gold">Gold Watch</option>
+  <option value="black">Black Watch</option>
+  <option value="blue">Blue Watch</option>
+</select>
+
+<select id="style">
+  <option value="classic">Classic Watch</option>
+  <option value="sport">Sport Watch</option>
+  <option value="digital">Digital Watch</option>
 </select>
 
 <br>
+
 <button id="start">Start Camera</button>
 <button id="stop">Stop Camera</button>
 <button id="photo">Take Photo</button>
+
+</div>
 
 <script type="module">
 import {
@@ -75,35 +110,364 @@ import {
 const video = document.getElementById("video");
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
-const status = document.getElementById("status");
+const statusText = document.getElementById("status");
 
 let stream = null;
 let tracker = null;
 let running = false;
+let lastTime = -1;
+
+async function setupTracker() {
+  if (tracker) return;
+
+  statusText.textContent = "Loading hand detection...";
+
+  const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+  );
+
+  tracker = await HandLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath:
+        "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+      delegate: "GPU"
+    },
+    runningMode: "VIDEO",
+    numHands: 1
+  });
+}
+
+function drawWatch(hand) {
+  const wrist = hand[0];
+  const index = hand[5];
+  const middle = hand[9];
+  const pinky = hand[17];
+
+  const w = canvas.width;
+  const h = canvas.height;
+
+  const wristX = wrist.x * w;
+  const wristY = wrist.y * h;
+
+  const dx = pinky.x - index.x;
+  const dy = pinky.y - index.y;
+
+  const angle = Math.atan2(dy, dx);
+
+  const handWidth = Math.hypot(dx * w, dy * h);
+
+  // Move watch slightly toward the forearm
+  const centerX = wristX - (middle.x - wrist.x) * w * 0.15;
+  const centerY = wristY - (middle.y - wrist.y) * h * 0.15;
+
+  const strapWidth = handWidth * 1.25;
+  const strapHeight = handWidth * 0.28;
+  const radius = handWidth * 0.21;
+
+  const colors = {
+    silver: ["#eeeeee", "#777777", "#ffffff"],
+    gold: ["#ffe18a", "#a66a13", "#fff0a8"],
+    black: ["#555555", "#080808", "#999999"],
+    blue: ["#78baff", "#123d82", "#c0e2ff"]
+  };
+
+  
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtual Watch Try On</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #101820;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+h1 { padding: 15px 5px; }
+
+.camera {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  margin: auto;
+  overflow: hidden;
+}
+
+video {
+  width: 100%;
+  display: block;
+  transform: scaleX(-1);
+}
+
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+
+.controls {
+  padding: 15px 8px 25px;
+}
+
+select, button {
+  padding: 14px;
+  margin: 7px;
+  border: 0;
+  border-radius: 9px;
+  font-size: 16px;
+}
+
+button {
+  background: #00c896;
+  color: #001b16;
+  font-weight: bold;
+}
+
+#status {
+  font-size: 18px;
+  margin: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>⌚ Virtual Watch Try On</h1>
+
+<div class="camera">
+  <video id="video" autoplay muted playsinline></video>
+  <canvas id="canvas"></canvas>
+</div>
+
+<div class="controls">
+
+<p id="status">Press Start Camera</p>
+
+<select id="color">
+  <option value="silver">Silver Watch</option>
+  <option value="gold">Gold Watch</option>
+  <option value="black">Black Watch</option>
+  <option value="blue">Blue Watch</option>
+</select>
+
+<select id="style">
+  <option value="classic">Classic Watch</option>
+  <option value="sport">Sport Watch</option>
+  <option value="digital">Digital Watch</option>
+</select>
+
+<br>
+
+<button id="start">Start Camera</button>
+<button id="stop">Stop Camera</button>
+<button id="photo">Take Photo</button>
+
+</div>
+
+<script type="module">
+import {
+  FilesetResolver,
+  HandLandmarker
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const statusText = document.getElementById("status");
+
+let stream = null;
+let tracker = null;
+let running = false;
+let lastTime = -1;
+
+async function setupTracker() {
+  if (tracker) return;
+
+  statusText.textContent = "Loading hand detection...";
+
+  const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+  );
+
+  tracker = await HandLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath:
+        "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+      delegate: "GPU"
+    },
+    runningMode: "VIDEO",
+    numHands: 1
+  });
+}
+
+function drawWatch(hand) {
+  const wrist = hand[0];
+  const index = hand[5];
+  const middle = hand[9];
+  const pinky = hand[17];
+
+  const w = canvas.width;
+  const h = canvas.height;
+
+  const wristX = wrist.x * w;
+  const wristY = wrist.y * h;
+
+  const dx = pinky.x - index.x;
+  const dy = pinky.y - index.y;
+
+  const angle = Math.atan2(dy, dx);
+
+  const handWidth = Math.hypot(dx * w, dy * h);
+
+  // Move watch slightly toward the forearm
+  const centerX = wristX - (middle.x - wrist.x) * w * 0.15;
+  const centerY = wristY - (middle.y - wrist.y) * h * 0.15;
+
+  const strapWidth = handWidth * 1.25;
+  const strapHeight = handWidth * 0.28;
+  const radius = handWidth * 0.21;
+
+  const colors = {
+    silver: ["#eeeeee", "#777777", "#ffffff"],
+    gold: ["#ffe18a", "#a66a13", "#fff0a8"],
+    black: ["#555555", "#080808", "#999999"],
+    blue: ["#78baff", "#123d82", "#c0e2ff"]
+  };
+
+  const selected = colors[
+    document.getElementById("color").value
+  ];
+
+  ctx.save();
+  ctx.translate(centerX, centerY);
+  ctx.rotate(angle);
+
+  // Watch strap
+  const strapGradient = ctx.createLinearGradient(
+    0, -strapHeight, 0, strapHeight
+  );
+
+  strapGradient.addColorStop(0, selected[0]);
+  strapGradient.addColorStop(0.5, selected[1]);
+  strapGradient.addColorStop(1, selected[0]);
+
+  ctx.fillStyle = strapGradient;
+  ctx.beginPath();
+  ctx.roundRect(
+    -strapWidth / 2,
+    -strapHeight / 2,
+    strapWidth,
+    strapHeight,
+    strapHeight * 0.25
+  );
+  ctx.fill();
+
+  // Strap stitching
+  if (document.getElementById("color").value === "black") {
+    ctx.strokeStyle = "#cccccc";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Watch outer case
+  ctx.shadowColor = "#000000";
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = selected[1];
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 1.23, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Bezel
+  ctx.strokeStyle = selected[2];
+  ctx.lineWidth = radius * 0.15;
+  ctx.stroke();
+
+  // Watch screen
+  ctx.fillStyle = "#101820";
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  const watchStyle = document.getElementById("style").value;
+
+  if (watchStyle === "digital") {
+    ctx.fillStyle = "#8dffb0";
+    ctx.font = `bold ${radius * 0.52}px Arial`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("10:10", 0, 0);
+  } else {
+    // Clock markings
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      ctx.beginPath();
+      ctx.moveTo(
+        Math.sin(a) * radius * 0.76,
+        -Math.cos(a) * radius * 0.76
+      );
+      ctx.lineTo(
+        Math.sin(a) * radius * 0.88,
+        -Math.cos(a) * radius * 0.88
+      );
+      ctx.stroke();
+    }
+
+    // Clock hands
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-radius * 0.22, -radius * 0.48);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(radius * 0.52, radius * 0.12);
+    ctx.stroke();
+
+    ctx.fillStyle = selected[0];
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Side button
+  ctx.fillStyle = selected[0];
+  ctx.fillRect(radius * 1.1, -radius * 0.18,
+               radius * 0.22, radius * 0.36);
+
+  ctx.restore();
+}
 
 async function startCamera() {
   try {
-    status.textContent = "Loading hand tracking...";
-
-    if (!tracker) {
-      const vision = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-      );
-
-      tracker = await HandLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath:
-            "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-          delegate: "CPU"
-        },
-        runningMode: "VIDEO",
-        numHands: 1
-      });
-    }
+    await setupTracker();
 
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "environment" },
-      audio: false
+      audio: false,
+      video: {
+        facingMode: "environment",
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      }
     });
 
     video.srcObject = stream;
@@ -113,115 +477,202 @@ async function startCamera() {
     canvas.height = video.videoHeight;
 
     running = true;
-    status.textContent = "Show your hand";
+    lastTime = -1;
+    statusText.textContent = "Show your hand to the camera";
+
     requestAnimationFrame(detectHand);
 
   } catch (error) {
-    status.textContent = "Error: " + error.message;
+    statusText.textContent = "Camera error: " + error.message;
   }
-}
-
-function drawWatch(x, y, angle) {
-  const color = document.getElementById("color").value;
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-
-  ctx.fillStyle = color;
-  ctx.fillRect(-12, -48, 24, 96);
-
-  ctx.beginPath();
-  ctx.arc(0, 0, 27, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = "white";
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(0, 0, 21, 0, Math.PI * 2);
-  ctx.fillStyle = "#17212b";
-  ctx.fill();
-
-  ctx.strokeStyle = "white";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(0, -13);
-  ctx.moveTo(0, 0);
-  ctx.lineTo(10, 5);
-  ctx.stroke();
-
-  ctx.restore();
 }
 
 function detectHand() {
   if (!running) return;
 
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (video.readyState >= 2 && video.currentTime !== lastTime) {
+    lastTime = video.currentTime;
 
-  if (video.readyState >= 2) {
-    const result = tracker.detectForVideo(video, performance.now());
+    const results = tracker.detectForVideo(
+      video,
+      performance.now()
+    );
 
-    if (result.landmarks.length > 0) {
-      const hand = result.landmarks[0];
-      const wrist = hand[0];
-      const index = hand[5];
-      const pinky = hand[17];
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      const x = (1 - wrist.x) * canvas.width;
-      const y = wrist.y * canvas.height;
-
-      const angle = Math.atan2(
-        pinky.y - index.y,
-        pinky.x - index.x
-      );
-
-      drawWatch(x, y, angle);
-      status.textContent = "Hand detected!";
+    if (results.landmarks.length > 0) {
+      drawWatch(results.landmarks[0]);
+      statusText.textContent = "Hand detected! Watch ON";
     } else {
-      status.textContent = "Show your hand clearly";
+      statusText.textContent = "Show your hand to the camera";
     }
   }
 
   requestAnimationFrame(detectHand);
 }
 
-document.getElementById("start").onclick = startCamera;
-
-document.getElementById("stop").onclick = () => {
+function stopCamera() {
   running = false;
+
   if (stream) {
     stream.getTracks().forEach(track => track.stop());
     stream = null;
   }
+
   video.srcObject = null;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  status.textContent = "Camera stopped";
-};
+  statusText.textContent = "Camera stopped";
+}
 
-document.getElementById("photo").onclick = () => {
-  if (!stream) {
-    status.textContent = "Start camera first";
+function takePhoto() {
+  if (!stream || !video.videoWidth) {
+    statusText.textContent = "Start camera first";
     return;
   }
 
   const output = document.createElement("canvas");
-  output.width = canvas.width;
-  output.height = canvas.height;
+  output.width = video.videoWidth;
+  output.height = video.videoHeight;
 
-  const c = output.getContext("2d");
-  c.translate(output.width, 0);
-  c.scale(-1, 1);
-  c.drawImage(video, 0, 0);
-  c.drawImage(canvas, 0, 0);
+  const out = output.getContext("2d");
 
-  const a = document.createElement("a");
-  a.download = "virtual-watch.png";
-  a.href = output.toDataURL("image/png");
-  a.click();
-};
+  // Capture mirrored camera view
+  out.translate(output.width, 0);
+  out.scale(-1, 1);
+  out.drawImage(video, 0, 0);
+
+  // Capture watch overlay
+  out.drawImage(canvas, 0, 0);
+
+  const link = document.createElement("a");
+  link.download = "my-virtual-watch.png";
+  link.href = output.toDataURL("image/png");
+  link.click();
+
+  statusText.textContent = "Photo saved!";
+}
+
+document.getElementById("start")
+  .addEventListener("click", startCamera);
+
+document.getElementById("stop")
+  .addEventListener("click", stopCamera);
+
+document.getElementById("photo")
+  .addEventListener("click", takePhoto);
+
 </script>
 </body>
 </html>
+const selected = colors[
+    document.getElementById("color").value
+  ];
+
+  ctx.save();
+  ctx.translate(centerX, centerY);
+  ctx.rotate(angle);
+
+  // Watch strap
+  const strapGradient = ctx.createLinearGradient(
+    0, -strapHeight, 0, strapHeight
+  );
+
+  strapGradient.addColorStop(0, selected[0]);
+  strapGradient.addColorStop(0.5, selected[1]);
+  strapGradient.addColorStop(1, selected[0]);
+
+  ctx.fillStyle = strapGradient;
+  ctx.beginPath();
+  ctx.roundRect(
+    -strapWidth / 2,
+    -strapHeight / 2,
+    strapWidth,
+    strapHeight,
+    strapHeight * 0.25
+  );
+  ctx.fill();
+
+  // Strap stitching
+  if (document.getElementById("color").value === "black") {
+    ctx.strokeStyle = "#cccccc";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Watch outer case
+  ctx.shadowColor = "#000000";
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = selected[1];
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 1.23, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Bezel
+  ctx.strokeStyle = selected[2];
+  ctx.lineWidth = radius * 0.15;
+  ctx.stroke();
+
+  // Watch screen
+  ctx.fillStyle = "#101820";
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  const watchStyle = document.getElementById("style").value;
+
+  if (watchStyle === "digital") {
+    ctx.fillStyle = "#8dffb0";
+    ctx.font = `bold ${radius * 0.52}px Arial`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("10:10", 0, 0);
+  } else {
+    // Clock markings
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      ctx.beginPath();
+      ctx.moveTo(
+        Math.sin(a) * radius * 0.76,
+        -Math.cos(a) * radius * 0.76
+      );
+      ctx.lineTo(
+        Math.sin(a) * radius * 0.88,
+        -Math.cos(a) * radius * 0.88
+      );
+      ctx.stroke();
+    }
+
+    // Clock hands
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-radius * 0.22, -radius * 0.48);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(radius * 0.52, radius * 0.12);
+    ctx.stroke();
+
+    ctx.fillStyle = selected[0];
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Side button
+  ctx.fillStyle = selected[0];
+  ctx.fillRect(radius * 1.1, -radius * 0.18,
+               radius * 0.22, radius * 0.36);
+
+
+ 
